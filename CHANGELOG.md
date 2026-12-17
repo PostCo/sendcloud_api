@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Include the exception class Faraday wraps in transport errors. A corrupt gzip response now reports `Faraday::ConnectionFailed caused by Zlib::DataError` with faraday-net_http 3.5.
+
 ## [0.1.0] - 2026-10-20
 
 - Add resources for returns (create, validate, retrieve, list, cancel), shipping option search, parcel documents, parcel tracking, contracts (list, create, retrieve, update, delete, schemas), integrations (retrieve, update), account metadata, and invoice items.
