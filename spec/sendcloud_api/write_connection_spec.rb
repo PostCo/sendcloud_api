@@ -161,12 +161,33 @@ RSpec.describe "Sendcloud write ambiguity" do
     expect(calls).to eq(0)
   end
 
+  {
+    Faraday::ConnectionFailed.new(Zlib::DataError.new("test-secret-key")) => "Faraday::ConnectionFailed caused by Zlib::DataError",
+    Faraday::TimeoutError.new(Net::ReadTimeout.new) => "Faraday::TimeoutError caused by Net::ReadTimeout",
+    Faraday::ConnectionFailed.new("test-secret-key") => "Faraday::ConnectionFailed",
+    Zlib::DataError.new("test-secret-key") => "Zlib::DataError"
+  }.each do |failure, diagnostic|
+    it "reports only #{diagnostic} even while handling another error" do
+      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+        stub.post("/api/v3/test") { raise failure }
+      end
+
+      expect do
+        raise ArgumentError, "unrelated failure"
+      rescue ArgumentError
+        build_client(stubs).connection.post("test", payload: {})
+      end.to raise_error(SendcloudAPI::TransportError, "Sendcloud transport failed (#{diagnostic})") { |error|
+        expect(error).to be_ambiguous
+        expect(error.cause).to be_nil
+        expect(error.full_message).not_to include("test-secret-key")
+      }
+    end
+  end
+
   it "wraps corrupt gzip through the default HTTP adapter without a retry" do
     server = TCPServer.new("127.0.0.1", 0)
-    calls = 0
     worker = Thread.new do
       socket = server.accept
-      calls += 1
       headers = []
       headers << socket.gets until headers.last == "\r\n"
       length = headers.grep(/\AContent-Length:/i).first.split(":", 2).last.to_i
@@ -179,10 +200,11 @@ RSpec.describe "Sendcloud write ambiguity" do
       base_url: "http://127.0.0.1:#{server.addr[1]}/api/v3/", timeout: 2, open_timeout: 2)
     expect { client.connection.post("test", payload: {}) }.to raise_error(SendcloudAPI::TransportError) { |error|
       expect(error).to be_ambiguous
+      expect(error.message).to include("Zlib::DataError")
       expect(error.cause).to be_nil
     }
     worker.value
-    expect(calls).to eq(1)
+    expect(server.accept_nonblock(exception: false)).to eq(:wait_readable)
   ensure
     server&.close
     worker&.kill
