@@ -105,7 +105,9 @@ module SendcloudAPI
     rescue URI::InvalidURIError
       raise ArgumentError, "path is not a valid URL path", cause: nil
     rescue Faraday::Error, Zlib::Error => error
-      raise TransportError.new("Sendcloud transport failed (#{error.class})", ambiguous: write, **context), cause: nil
+      wrapped = error.wrapped_exception if error.is_a?(Faraday::Error)
+      failure = [error.class, wrapped&.class].compact.join(" caused by ")
+      raise TransportError.new("Sendcloud transport failed (#{failure})", ambiguous: write, **context), cause: nil
     end
 
     def media_type(content_type)
