@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-17
 
 - Include the exception class Faraday wraps in transport errors. A corrupt gzip response now reports `Faraday::ConnectionFailed caused by Zlib::DataError` with faraday-net_http 3.5.
 
